@@ -1,0 +1,16 @@
+# Notebook section 2: batch sizes 1, 100, 1000, 10000 (plus full batch) on 784-20-10.
+# Second-order methods need large batches for their curvature estimates to be useful;
+# comparing at equal cost makes that trade-off visible.
+name: batch_size_sweep
+dataset: mnist
+seeds: [0, 1, 2, 3, 4]
+batch_size: [1, 100, 1000, 10000, null]
+budget: {cost: 3.0e+7}
+eval_every_cost: 6.0e+5
+models:
+  - {sizes: [784, 20, 10], activation: sigmoid, l2: 1.0e-4}
+optimizers:
+  - {kind: gd, lr: 1.0}
+  - {kind: lbfgs, m: 10}
+  - {kind: newton_cg, max_cg: 20}
+  - {kind: steihaug_tr, radius: 1.0, max_cg: 20}
