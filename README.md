@@ -64,10 +64,37 @@ against the new runs.
    `sum(y) != 0` rather than when `sᵀy > 0`, which is what keeps the approximation
    positive definite. The notebook also built a dense `n × n` identity for `H₀`
    (2 GB for one 784×20 layer); the new version scales by γ.
-5. **Layer-by-layer updates with stale deltas.** Each layer was line-searched and
-   updated in turn, reusing back-propagated deltas computed before the earlier
-   layers changed. This is block-coordinate descent with inconsistent gradients, not
-   the method the report describes. All parameters are now one vector.
+5. **Each weight matrix was optimised separately, using out-of-date gradients.**
+
+   *Before:* each training step ran one forward and one backward pass, which gave an
+   error signal (delta) for every layer. The code then looped over the weight matrices
+   from the input layer to the output layer. For each matrix `W_l` it:
+   1. formed that matrix's gradient from the stored deltas;
+   2. computed a search direction for `W_l` alone (L-BFGS kept a separate history per
+      matrix, and Newton-CG used only that matrix's own block of the Hessian);
+   3. line-searched along that direction with every other matrix held fixed;
+   4. updated `W_l`.
+
+   The deltas were never recomputed inside the loop. By the time `W_2` was updated,
+   `W_1` had already moved, but `W_2`'s gradient still came from the old `W_1`, so
+   every matrix after the first followed a gradient for a point the network had
+   already left. Curvature between layers (how changing `W_1` alters the best `W_2`)
+   was ignored entirely. The result is block-coordinate descent with stale gradients
+   and a block-diagonal Hessian. That is a different algorithm from the full L-BFGS
+   or Newton-CG the report describes and analyses.
+
+   *Now:* all weights and biases form one parameter vector `θ`. Each iteration:
+   1. computes the gradient of the loss with respect to all of `θ` at the current
+      point, in one backward pass;
+   2. computes one search direction over all of `θ`: L-BFGS keeps a single history of
+      whole-network `(s, y)` pairs, and Newton-CG / Steihaug use Hessian-vector
+      products of the full Hessian, including cross-layer terms;
+   3. runs one line search, or one trust-region test, along that direction;
+   4. updates every layer at once.
+
+   Every gradient is therefore exact for the point where it's used, and the
+   optimisers are the textbook methods.
+
 6. **Weights initialised N(0, 1)** saturated the sigmoid units at once with 784
    inputs. Glorot initialisation is now used, and biases are added (the notebook's
    bias code was commented out).
