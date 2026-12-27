@@ -76,12 +76,25 @@ against the new runs.
    4. updated `W_l`.
 
    The deltas were never recomputed inside the loop. By the time `W_2` was updated,
-   `W_1` had already moved, but `W_2`'s gradient still came from the old `W_1`, so
-   every matrix after the first followed a gradient for a point the network had
-   already left. Curvature between layers (how changing `W_1` alters the best `W_2`)
-   was ignored entirely. The result is block-coordinate descent with stale gradients
-   and a block-diagonal Hessian. That is a different algorithm from the full L-BFGS
-   or Newton-CG the report describes and analyses.
+   `W_1` had already moved, but `W_2`'s gradient still came from the old `W_1`.
+   Curvature between layers (how changing `W_1` alters the best `W_2`) was ignored
+   entirely.
+
+   This looks like block coordinate descent (BCD), since one block is updated at a
+   time with the others fixed, but it is not standard BCD. Standard (Gauss–Seidel)
+   BCD recomputes each block's gradient at the current point, after the earlier
+   blocks have moved. The notebook mixed two points:
+   * every block's **search direction** came from the gradient at the start of the
+     sweep;
+   * every block's **line search** evaluated the loss at the current, partly updated
+     point.
+
+   So the Armijo test compared `f(current + αp) ≤ f(current) + c₁ α g_oldᵀp`, with
+   `p` not guaranteed to be a descent direction at the current point, and the
+   backtracking loop had no iteration cap. L-BFGS curvature pairs were formed as
+   `y = ∇f(new point) − g_old`, so `y` didn't measure that block's curvature. None of
+   the convergence guarantees of BCD, L-BFGS or Newton-CG apply to this hybrid, and
+   it is not the algorithm the report describes and analyses.
 
    *Now:* all weights and biases form one parameter vector `θ`. Each iteration:
    1. computes the gradient of the loss with respect to all of `θ` at the current
