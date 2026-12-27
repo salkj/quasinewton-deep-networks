@@ -101,3 +101,24 @@ def test_mean_ci():
     m, h = mean_ci([1.0, 2.0, 3.0])
     assert m == 2.0 and h == pytest.approx(2.4842, rel=1e-3)
     assert mean_ci([5.0]) == (5.0, 0.0)
+
+
+def test_report_excludes_diverged_and_capped_runs():
+    from qnn.report import summarise
+
+    def run(status, acc):
+        return {
+            "model": "m",
+            "optimizer": "o",
+            "status": status,
+            "final": {"val_loss": 1.0, "test_acc": acc, "iters": 1},
+        }
+
+    table = summarise([run("budget", 0.9), run("budget", 0.9), run("diverged", float("nan")), run("max_iters", 0.1)])
+    row = table.splitlines()[-1]
+    assert "| 4 | 2 | 1 | 1 |" in row and "0.9000 ± 0.0000" in row
+
+
+def test_no_iteration_cap_by_default():
+    assert expand(CFG)[0].max_iters is None
+    assert expand({**CFG, "budget": {"cost": 1, "max_iters": 7}})[0].max_iters == 7

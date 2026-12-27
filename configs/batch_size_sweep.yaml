@@ -5,8 +5,8 @@ name: batch_size_sweep
 dataset: mnist
 seeds: [0, 1, 2, 3, 4]
 batch_size: [1, 100, 1000, 10000, null]
-budget: {cost: 3.0e+8}
-eval_every_cost: 6.0e+6
+budget: {cost: 3.0e+7}
+eval_every_cost: 6.0e+5
 models:
   - {sizes: [784, 20, 10], activation: sigmoid, l2: 1.0e-4}
 optimizers:

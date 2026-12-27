@@ -1,13 +1,14 @@
 # Notebook section 1: 1-5 weight layers of 20 sigmoid units, batch 100.
 # The notebook ran one epoch (600 iterations, whatever each iteration cost);
-# here every optimiser gets the same compute budget: 3e8 sample-forward-passes,
-# i.e. ~100 epochs of plain gradient evaluations.
+# here every optimiser gets the same compute budget: 3e7 sample-forward-pass units,
+# i.e. ~180 epochs' worth of gradient evaluations (a gradient costs 3 units/sample,
+# 55k training samples). There is no iteration cap, so every run ends on the budget.
 name: depth_sweep
 dataset: mnist
 seeds: [0, 1, 2, 3, 4]
 batch_size: 100
-budget: {cost: 3.0e+8}
-eval_every_cost: 6.0e+6
+budget: {cost: 3.0e+7}
+eval_every_cost: 6.0e+5
 models:
   - {sizes: [784, 10], activation: sigmoid, l2: 1.0e-4}
   - {sizes: [784, 20, 10], activation: sigmoid, l2: 1.0e-4}

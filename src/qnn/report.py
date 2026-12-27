@@ -32,16 +32,22 @@ def summarise(runs: list[dict]) -> str:
     for r in runs:
         groups[(r["model"], r["optimizer"])].append(r)
     lines = [
-        "| model | optimiser | seeds | diverged | val loss | test acc | iters |",
-        "|---|---|---|---|---|---|---|",
+        "Means are over runs that reached the budget (n); diverged runs and runs that hit",
+        "the iteration cap are counted separately and **excluded**, so check those columns.",
+        "",
+        "| model | optimiser | seeds | n | diverged | iter cap | val loss | test acc | iters |",
+        "|---|---|---|---|---|---|---|---|---|",
     ]
     for (m, o), rs in sorted(groups.items()):
-        vl = mean_ci([r["final"]["val_loss"] for r in rs])
-        ta = mean_ci([r["final"]["test_acc"] for r in rs])
-        it = np.mean([r["final"]["iters"] for r in rs])
+        ok = [r for r in rs if r["status"] == "budget"]
+        vl = mean_ci([r["final"]["val_loss"] for r in ok])
+        ta = mean_ci([r["final"]["test_acc"] for r in ok])
+        it = np.mean([r["final"]["iters"] for r in ok]) if ok else float("nan")
         div = sum(r["status"] == "diverged" for r in rs)
+        cap = sum(r["status"] == "max_iters" for r in rs)
         lines.append(
-            f"| {m} | {o} | {len(rs)} | {div} | {vl[0]:.4f} ± {vl[1]:.4f} | {ta[0]:.4f} ± {ta[1]:.4f} | {it:.0f} |"
+            f"| {m} | {o} | {len(rs)} | {len(ok)} | {div} | {cap} | {vl[0]:.4f} ± {vl[1]:.4f} "
+            f"| {ta[0]:.4f} ± {ta[1]:.4f} | {it:.0f} |"
         )
     return "\n".join(lines)
 
@@ -59,11 +65,14 @@ def plot_curves(runs: list[dict], out: Path, metric: str = "val_loss", x: str = 
     for model, opts in by_model.items():
         fig, ax = plt.subplots(figsize=(7, 4.5))
         for opt, rs in sorted(opts.items()):
+            rs = [r for r in rs if r["status"] == "budget"]  # diverged/capped runs would truncate the axis
+            if not rs:
+                continue
             xmax = min(r["curve"][-1][x] for r in rs)
             grid = np.linspace(0, xmax, 100)
             ys = np.array([np.interp(grid, [c[x] for c in r["curve"]], [c[metric] for c in r["curve"]]) for r in rs])
             mu = ys.mean(0)
-            ax.plot(grid, mu, label=f"{opt} (n={len(rs)})")
+            ax.plot(grid, mu, label=f"{opt} (n={len(rs)} reached budget)")
             if len(rs) > 1:
                 se = ys.std(0, ddof=1) / np.sqrt(len(rs))
                 ax.fill_between(grid, mu - 1.96 * se, mu + 1.96 * se, alpha=0.2)

@@ -3,8 +3,8 @@ name: width_sweep
 dataset: mnist
 seeds: [0, 1, 2, 3, 4]
 batch_size: 100
-budget: {cost: 3.0e+8}
-eval_every_cost: 6.0e+6
+budget: {cost: 3.0e+7}
+eval_every_cost: 6.0e+5
 models:
   - {sizes: [784, 5, 10], activation: sigmoid, l2: 1.0e-4}
   - {sizes: [784, 10, 10], activation: sigmoid, l2: 1.0e-4}

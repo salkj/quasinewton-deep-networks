@@ -48,6 +48,8 @@ def armijo(
 
 def _cubic_min(a, fa, da, b, fb, db):
     """Minimiser of the cubic interpolating (a, fa, da), (b, fb, db), or None."""
+    if a == b:
+        return None
     d1 = da + db - 3.0 * (fa - fb) / (a - b)
     rad = d1 * d1 - da * db
     if rad < 0:
@@ -114,6 +116,10 @@ def strong_wolfe(
             return LineSearchResult(a, fa, ga, True)
         if da >= 0:
             return zoom(a, fa, da, a_prev, f_prev, d_prev)
+        if a >= alpha_max:
+            # sufficient decrease holds but the curvature condition cannot be met within
+            # alpha_max (e.g. a nearly linear direction): accept the longest step
+            return LineSearchResult(a, fa, ga, False)
         a_prev, f_prev, d_prev = a, fa, da
         a = min(2.0 * a, alpha_max)
     return LineSearchResult(a_prev, f_prev, None, False)

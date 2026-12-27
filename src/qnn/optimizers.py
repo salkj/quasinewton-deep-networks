@@ -261,6 +261,8 @@ class SteihaugTR(Optimizer):
     def step(self, x, oracle):
         f, g = oracle.f_and_g(x)
         gn = float(np.linalg.norm(g))
+        if gn == 0.0:
+            return x, {"f": f, "radius": self.radius, "rho": 0.0, "accepted": False, "stationary": True}
         cg = truncated_cg(
             lambda v: oracle.hvp(x, v), g, tol=_forcing(self.forcing, gn) * gn, max_iter=self.max_cg, radius=self.radius
         )

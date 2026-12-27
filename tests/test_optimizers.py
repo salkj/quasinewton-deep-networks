@@ -163,3 +163,20 @@ def test_stationary_point_is_a_no_op(kind):
     x, info = O.make(kind).step(np.zeros(4), quadratic_oracle(A, np.zeros(4)))  # grad(0) == 0
     np.testing.assert_array_equal(x, np.zeros(4))
     assert info["alpha"] == 0.0
+
+
+def test_strong_wolfe_survives_a_linear_direction():
+    """Regression: zoom was entered with lo == hi at alpha_max and divided by zero."""
+    from qnn.oracle import Oracle
+
+    o = Oracle(fun=lambda x: float(-x[0]), fun_grad=lambda x: (float(-x[0]), np.array([-1.0])))
+    r = strong_wolfe(o, np.zeros(1), np.ones(1), 0.0, np.array([-1.0]), alpha_max=50.0)
+    assert r.alpha == 50.0 and not r.success
+
+
+def test_steihaug_stationary_point_keeps_radius():
+    A, _ = _spd(4)
+    opt = O.SteihaugTR(radius=1.0)
+    for _ in range(3):
+        x, _ = opt.step(np.zeros(4), quadratic_oracle(A, np.zeros(4)))
+    assert opt.radius == 1.0 and not np.any(x)

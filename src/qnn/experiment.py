@@ -39,7 +39,7 @@ class RunSpec:
     seed: int
     batch_size: int | None
     budget_cost: float
-    max_iters: int
+    max_iters: int | None
     eval_every_cost: float
     train_eval_subset: int
 
@@ -80,23 +80,29 @@ def run_one(spec: RunSpec, data: Dataset) -> dict:
     counter = Counter()
     full = mlp_oracle(model, data.X_train, data.Y_train, counter) if spec.batch_size is None else None
 
+    eval_time = [0.0]  # wall-clock spent measuring, excluded from the "time" axis
+
     def evaluate(it, t0):
-        return {
+        e0 = time.perf_counter()
+        rec = {
             "iter": it,
             "cost": counter.cost,
-            "time": time.perf_counter() - t0,
+            "time": e0 - t0 - eval_time[0],
             "train_loss": model.loss(theta, Xs, Ys),
             "val_loss": model.loss(theta, data.X_val, data.Y_val),
             "val_acc": model.accuracy(theta, data.X_val, data.Y_val),
             **{k: v for k, v in counter.snapshot().items() if k != "cost"},
         }
+        eval_time[0] += time.perf_counter() - e0
+        return rec
 
     t0 = time.perf_counter()
     curve = [evaluate(0, t0)]
     next_eval = spec.eval_every_cost
     status = "budget"
     it = 0
-    for it in range(1, spec.max_iters + 1):
+    max_iters = spec.max_iters if spec.max_iters is not None else 2**62
+    for it in range(1, max_iters + 1):
         if spec.batch_size is None:
             oracle = full
         else:
@@ -108,7 +114,8 @@ def run_one(spec: RunSpec, data: Dataset) -> dict:
             break
         if counter.cost >= next_eval:
             curve.append(evaluate(it, t0))
-            next_eval += spec.eval_every_cost
+            while next_eval <= counter.cost:  # one log per step, grid stays aligned
+                next_eval += spec.eval_every_cost
         if counter.cost >= spec.budget_cost:
             break
     else:
@@ -152,7 +159,9 @@ def expand(cfg: dict) -> list[RunSpec]:
             seed=int(s),
             batch_size=bs,
             budget_cost=float(b.get("cost", 1e8)),
-            max_iters=int(b.get("max_iters", 100000)),
+            # no iteration cap by default: runs must end on the shared compute budget,
+            # otherwise cheap-per-step optimisers stop early and comparisons are unequal
+            max_iters=int(b["max_iters"]) if "max_iters" in b else None,
             eval_every_cost=float(cfg.get("eval_every_cost", float(b.get("cost", 1e8)) / 50)),
             train_eval_subset=int(cfg.get("train_eval_subset", 10000)),
         )

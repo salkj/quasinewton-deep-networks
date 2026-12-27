@@ -13,7 +13,7 @@ fixes several bugs that affected the reported results (listed below).
 
 ```bash
 pip install -e ".[dev]"
-pytest                                          # 55 tests, < 1 min
+pytest                                          # 59 tests, < 1 min
 python -m qnn run configs/smoke.yaml            # synthetic data, seconds
 python -m qnn run configs/mnist_quick.yaml --workers 8   # MNIST, ~20 min on 8 cores
 ```
@@ -79,8 +79,10 @@ against the new runs.
 * **Equal compute, not equal epochs.** One Newton-CG iteration can cost as much as 20+
   gradient steps, so comparing per iteration or per epoch flatters second-order
   methods. Every evaluation is counted (loss = 1, gradient = 3, Hv = 6
-  forward-pass-equivalents per sample), runs stop at the same budget, and curves are
-  plotted against cost and wall-clock time.
+  forward-pass-equivalents per sample), runs stop at the same budget with no iteration
+  cap, and curves are plotted against cost and wall-clock time (time spent on
+  measurement is excluded). The report counts diverged runs separately and leaves them
+  out of means rather than silently averaging over the survivors.
 * **Exact second-order information.** Hv products come from the R-operator, not
   finite differences, so the comparison measures the algorithms rather than FD noise.
   The tests check Hv against a finite-difference Hessian for every activation.
@@ -97,9 +99,9 @@ against the new runs.
 
 ## Result: MNIST check (`configs/mnist_quick.yaml`)
 
-784-20-10 sigmoid network, L2 = 1e-4, batch 1000, equal budget of 3·10⁷
-sample-forward-passes (about 180 epochs of plain loss evaluations), 3 seeds. Mean ±
-95% CI:
+784-20-10 sigmoid network, L2 = 1e-4, batch 1000, equal budget of 3·10⁷ cost units
+(about 180 epochs' worth of gradient evaluations), 3 seeds. Every run ended on the
+budget (none diverged or hit an iteration cap). Mean ± 95% CI:
 
 | optimiser | val loss | test acc | iterations |
 |---|---|---|---|
@@ -113,7 +115,8 @@ At equal compute and this batch size, the Newton-type methods fall behind: each
 iteration spends most of the budget on Hv products estimated from a 1000-sample batch.
 L-BFGS roughly matches gradient descent. This is a 3-seed, single-architecture check,
 not the full study. The sweeps in `configs/` reproduce the report's three experiments
-under the corrected protocol (5 seeds each; about a day of CPU in total):
+under the corrected protocol (5 seeds each, the same 3·10⁷ budget, no iteration cap;
+expect several CPU-hours each, mostly in the batch-size-1 runs):
 
 ```bash
 python -m qnn run configs/depth_sweep.yaml --workers 16
