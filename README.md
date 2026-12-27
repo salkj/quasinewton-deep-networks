@@ -96,6 +96,14 @@ against the new runs.
    the convergence guarantees of BCD, L-BFGS or Newton-CG apply to this hybrid, and
    it is not the algorithm the report describes and analyses.
 
+   The stale gradients alone were harmless. With a fixed step size, updating `W_1`
+   from the start-of-sweep gradient, then `W_2` from that same gradient, and so on,
+   gives exactly the same result as updating every layer at once, which is how MLPs
+   are normally trained (backprop goes layer by layer only to compute gradients, not
+   to apply updates). The notebook drifted from that because each layer ran its own
+   line search, and its L-BFGS curvature pairs were measured at points where some
+   layers had already moved.
+
    *Now:* all weights and biases form one parameter vector `θ`. Each iteration:
    1. computes the gradient of the loss with respect to all of `θ` at the current
       point, in one backward pass;
